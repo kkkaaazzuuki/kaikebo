@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>かけいぼ v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f0e17;
+    --surface: #1a1928;
+    --surface2: #252436;
+    --gold: #e8c97e;
+    --gold-dim: #b89a52;
+    --green: #6fcf97;
+    --red: #eb5757;
+    --blue: #56CCF2;
+    --purple: #BB6BD9;
+    --text: #fffffe;
+    --text-dim: #a7a9be;
+    --border: #2e2d3e;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 100vh;
+    max-width: 480px;
+    margin: 0 auto;
+    padding-bottom: 100px;
+  }
+
+  /* HEADER */
+  .header {
+    padding: 24px 20px 16px;
+    background: linear-gradient(180deg, #1a1928 0%, transparent 100%);
+    position: sticky; top: 0; z-index: 10;
+    backdrop-filter: blur(12px);
+  }
+  .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .app-title { font-family: 'DM Serif Display', serif; font-size: 24px; color: var(--gold); letter-spacing: 1px; }
+  .month-nav { display: flex; align-items: center; gap: 12px; }
+  .month-nav button {
+    background: var(--surface2); border: 1px solid var(--border); color: var(--text-dim);
+    width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .current-month { font-size: 14px; font-weight: 500; color: var(--text-dim); min-width: 60px; text-align: center; }
+
+  /* BALANCE */
+  .balance-card {
+    margin: 8px 20px 0;
+    background: linear-gradient(135deg, #252436 0%, #1e1d2e 100%);
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 20px;
+    position: relative; overflow: hidden;
+  }
+  .balance-card::before {
+    content: ''; position: absolute; top: -40px; right: -40px; width: 120px; height: 120px;
+    background: radial-gradient(circle, rgba(232,201,126,0.12) 0%, transparent 70%); border-radius: 50%;
+  }
+  .balance-label { font-size: 11px; color: var(--text-dim); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px; }
+  .balance-amount { font-family: 'DM Serif Display', serif; font-size: 38px; color: var(--gold); letter-spacing: -1px; line-height: 1; margin-bottom: 16px; }
+  .balance-amount span { font-size: 18px; margin-right: 4px; }
+  .balance-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .balance-item { background: rgba(255,255,255,0.04); border-radius: 10px; padding: 10px 12px; }
+  .balance-item-label { font-size: 10px; color: var(--text-dim); margin-bottom: 4px; }
+  .balance-item-value { font-size: 16px; font-weight: 700; }
+  .income-color { color: var(--green); }
+  .expense-color { color: var(--red); }
+
+  /* TABS */
+  .tabs { display: flex; margin: 20px 20px 0; background: var(--surface); border-radius: 12px; padding: 4px; gap: 2px; }
+  .tab {
+    flex: 1; padding: 8px 4px; border: none; background: transparent; color: var(--text-dim);
+    font-family: 'Noto Sans JP', sans-serif; font-size: 11px; border-radius: 9px; cursor: pointer;
+    transition: all 0.2s; font-weight: 500;
+  }
+  .tab.active { background: var(--surface2); color: var(--gold); box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+
+  /* PANEL */
+  .panel { display: none; padding: 16px 20px 0; }
+  .panel.active { display: block; }
+
+  /* QUICK ADD */
+  .quick-add { background: var(--surface); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; border: 1px solid var(--border); }
+  .quick-add-title { font-size: 12px; color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px; }
+  .type-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .type-btn { padding: 10px; border-radius: 10px; border: 1.5px solid var(--border); background: transparent; color: var(--text-dim); font-family: 'Noto Sans JP', sans-serif; font-size: 13px; cursor: pointer; transition: all 0.2s; font-weight: 500; }
+  .type-btn.active-income { background: rgba(111,207,151,0.15); border-color: var(--green); color: var(--green); }
+  .type-btn.active-expense { background: rgba(235,87,87,0.15); border-color: var(--red); color: var(--red); }
+
+  .input-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .input-field {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 11px 14px; color: var(--text); font-family: 'Noto Sans JP', sans-serif; font-size: 14px;
+    width: 100%; outline: none; transition: border-color 0.2s;
+  }
+  .input-field:focus { border-color: var(--gold-dim); }
+  .input-field::placeholder { color: var(--text-dim); }
+  select.input-field { cursor: pointer; }
+
+  .amount-input-wrap { position: relative; flex: 1.5; }
+  .amount-prefix { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-dim); font-size: 14px; pointer-events: none; }
+  .amount-input-wrap .input-field { padding-left: 26px; }
+
+  .add-btn { background: var(--gold); color: #0f0e17; border: none; border-radius: 10px; padding: 0 18px; font-family: 'Noto Sans JP', sans-serif; font-size: 15px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: opacity 0.2s; min-width: 56px; }
+  .add-btn:active { opacity: 0.8; }
+
+  /* RECEIPT BTN */
+  .receipt-btn {
+    width: 100%; padding: 12px; background: transparent; border: 1.5px dashed var(--gold-dim);
+    color: var(--gold); border-radius: 10px; font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+    margin-bottom: 8px; transition: all 0.2s;
+  }
+  .receipt-btn:active { background: rgba(232,201,126,0.08); }
+
+  /* NUMPAD */
+  .numpad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  .numpad-btn { background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 12px 4px; font-family: 'Noto Sans JP', sans-serif; font-size: 14px; cursor: pointer; transition: all 0.15s; font-weight: 500; }
+  .numpad-btn:active { background: var(--gold); color: var(--bg); border-color: var(--gold); }
+  .numpad-btn.del { color: var(--red); }
+  .numpad-btn.ok { background: var(--gold); color: var(--bg); font-weight: 700; border-color: var(--gold); }
+
+  /* TX LIST */
+  .section-title { font-size: 12px; color: var(--text-dim); letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 10px; margin-top: 4px; }
+  .tx-list { display: flex; flex-direction: column; gap: 8px; }
+  .tx-item { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; animation: slideIn 0.25s ease; }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .tx-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  .tx-info { flex: 1; min-width: 0; }
+  .tx-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tx-meta { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+  .tx-amount { font-size: 16px; font-weight: 700; flex-shrink: 0; }
+  .tx-delete { background: none; border: none; color: var(--text-dim); cursor: pointer; padding: 4px; font-size: 16px; line-height: 1; opacity: 0.5; }
+  .tx-delete:active { opacity: 1; color: var(--red); }
+  .empty-state { text-align: center; color: var(--text-dim); font-size: 13px; padding: 40px 20px; line-height: 1.8; }
+  .empty-state .emoji { font-size: 32px; margin-bottom: 8px; display: block; }
+
+  /* CHARTS */
+  .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
+  .chart-subtitle { font-size: 11px; color: var(--text-dim); margin-top: 4px; margin-bottom: 16px; }
+  .chart-container { position: relative; height: 200px; }
+  .category-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .cat-row { display: flex; align-items: center; gap: 10px; }
+  .cat-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .cat-bar-wrap { flex: 1; background: var(--surface2); border-radius: 4px; height: 6px; overflow: hidden; }
+  .cat-bar { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
+  .cat-name { font-size: 12px; color: var(--text-dim); min-width: 50px; }
+  .cat-val { font-size: 12px; font-weight: 600; color: var(--text); min-width: 60px; text-align: right; }
+
+  /* GOALS */
+  .goal-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
+  .goal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .goal-name { font-size: 15px; font-weight: 600; }
+  .goal-edit-btn { background: var(--surface2); border: 1px solid var(--border); color: var(--text-dim); border-radius: 6px; padding: 4px 10px; font-size: 11px; cursor: pointer; font-family: 'Noto Sans JP', sans-serif; }
+  .goal-amounts { font-size: 12px; color: var(--text-dim); margin-bottom: 12px; }
+  .goal-amounts strong { color: var(--gold); }
+  .goal-bar-wrap { background: var(--surface2); border-radius: 6px; height: 10px; overflow: hidden; margin-bottom: 8px; }
+  .goal-bar { height: 100%; background: linear-gradient(90deg, var(--gold-dim), var(--gold)); border-radius: 6px; transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .goal-pct { font-size: 12px; color: var(--text-dim); text-align: right; }
+  .goal-pct strong { color: var(--gold); }
+  .add-goal-btn { width: 100%; background: transparent; border: 1.5px dashed var(--border); color: var(--text-dim); border-radius: var(--radius); padding: 20px; font-family: 'Noto Sans JP', sans-serif; font-size: 13px; cursor: pointer; transition: all 0.2s; }
+  .add-goal-btn:active { border-color: var(--gold); color: var(--gold); }
+
+  /* SPLIT SECTION */
+  .split-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
+  .split-result { background: var(--surface2); border-radius: 10px; padding: 14px; margin-top: 12px; text-align: center; }
+  .split-result-amount { font-family: 'DM Serif Display', serif; font-size: 30px; color: var(--gold); margin-bottom: 4px; }
+  .split-result-label { font-size: 12px; color: var(--text-dim); }
+
+  /* TAB TRACKING */
+  .tab-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 10px; }
+  .tab-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .tab-person { font-size: 15px; font-weight: 600; }
+  .tab-badge {
+    font-size: 10px; padding: 3px 8px; border-radius: 20px; font-weight: 600;
+  }
+  .tab-badge.owed { background: rgba(235,87,87,0.2); color: var(--red); }
+  .tab-badge.settled { background: rgba(111,207,151,0.2); color: var(--green); }
+  .tab-amount { font-size: 22px; font-weight: 700; }
+  .tab-amount.owed { color: var(--red); }
+  .tab-amount.settled { color: var(--green); }
+  .tab-desc { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+  .tab-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .tab-settle-btn { flex: 1; padding: 9px; background: rgba(111,207,151,0.15); border: 1px solid var(--green); color: var(--green); border-radius: 8px; font-family: 'Noto Sans JP', sans-serif; font-size: 12px; cursor: pointer; font-weight: 600; }
+  .tab-del-btn { padding: 9px 12px; background: transparent; border: 1px solid var(--border); color: var(--text-dim); border-radius: 8px; font-family: 'Noto Sans JP', sans-serif; font-size: 12px; cursor: pointer; }
+  .add-tab-btn { width: 100%; background: transparent; border: 1.5px dashed var(--border); color: var(--text-dim); border-radius: var(--radius); padding: 18px; font-family: 'Noto Sans JP', sans-serif; font-size: 13px; cursor: pointer; transition: all 0.2s; margin-bottom: 8px; }
+  .add-tab-btn:active { border-color: var(--blue); color: var(--blue); }
+
+  /* MODAL */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: flex-end; justify-content: center; backdrop-filter: blur(4px); }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border-radius: 20px 20px 0 0; padding: 24px 20px 40px; width: 100%; max-width: 480px; border-top: 1px solid var(--border); animation: slideUp 0.3s ease; }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 16px; }
+  .modal-label { font-size: 12px; color: var(--text-dim); margin-bottom: 6px; margin-top: 12px; }
+  .modal-actions { display: flex; gap: 8px; margin-top: 20px; }
+  .modal-cancel { flex: 1; padding: 13px; background: var(--surface2); border: 1px solid var(--border); color: var(--text-dim); border-radius: 12px; font-family: 'Noto Sans JP', sans-serif; font-size: 14px; cursor: pointer; }
+  .modal-save { flex: 2; padding: 13px; background: var(--gold); border: none; color: var(--bg); border-radius: 12px; font-family: 'Noto Sans JP', sans-serif; font-size: 14px; font-weight: 700; cursor: pointer; }
+
+  /* AI MODAL */
+  .ai-status { text-align: center; padding: 20px; }
+  .ai-status .spinner { width: 40px; height: 40px; border: 3px solid var(--border); border-top-color: var(--gold); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .ai-status .ai-msg { font-size: 14px; color: var(--text-dim); }
+  .ai-preview { background: var(--surface2); border-radius: 10px; padding: 14px; margin-top: 12px; }
+  .ai-preview-row { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; }
+  .ai-preview-label { color: var(--text-dim); }
+  .ai-preview-val { color: var(--text); font-weight: 500; }
+  .api-key-row { display: flex; gap: 8px; align-items: center; }
+  .api-key-input { flex: 1; }
+  .api-key-save { background: var(--gold); color: var(--bg); border: none; border-radius: 8px; padding: 10px 14px; font-family: 'Noto Sans JP', sans-serif; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+
+  /* BOTTOM NAV */
+  .bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; background: var(--surface); border-top: 1px solid var(--border); display: flex; padding: 8px 0 20px; z-index: 20; }
+  .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; color: var(--text-dim); cursor: pointer; padding: 6px 0; font-family: 'Noto Sans JP', sans-serif; transition: color 0.2s; }
+  .nav-item.active { color: var(--gold); }
+  .nav-icon { font-size: 20px; line-height: 1; }
+  .nav-label { font-size: 10px; }
+
+  input[type=file] { display: none; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div class="app-title">かけいぼ</div>
+    <div class="month-nav">
+      <button onclick="changeMonth(-1)">‹</button>
+      <div class="current-month" id="monthLabel"></div>
+      <button onclick="changeMonth(1)">›</button>
+    </div>
+  </div>
+</div>
+
+<div class="balance-card">
+  <div class="balance-label">今月の残高</div>
+  <div class="balance-amount" id="totalBalance"><span>¥</span>0</div>
+  <div class="balance-row">
+    <div class="balance-item">
+      <div class="balance-item-label">📈 収入</div>
+      <div class="balance-item-value income-color" id="totalIncome">¥0</div>
+    </div>
+    <div class="balance-item">
+      <div class="balance-item-label">📉 支出</div>
+      <div class="balance-item-value expense-color" id="totalExpense">¥0</div>
+    </div>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('home')">🏠 ホーム</button>
+  <button class="tab" onclick="switchTab('chart')">📊 グラフ</button>
+  <button class="tab" onclick="switchTab('split')">👥 割り勘</button>
+  <button class="tab" onclick="switchTab('goals')">🎯 目標</button>
+</div>
+
+<!-- HOME TAB -->
+<div class="panel active" id="tab-home">
+  <div class="quick-add">
+    <div class="quick-add-title">Quick Add</div>
+    <div class="type-toggle">
+      <button class="type-btn active-expense" id="typeExpBtn" onclick="setType('expense')">− 支出</button>
+      <button class="type-btn" id="typeIncBtn" onclick="setType('income')">+ 収入</button>
+    </div>
+    <!-- RECEIPT BTN -->
+    <button class="receipt-btn" onclick="document.getElementById('receiptFile').click()">
+      📷 レシートを撮影して自動入力
+    </button>
+    <input type="file" id="receiptFile" accept="image/*" capture="environment" onchange="handleReceiptUpload(event)">
+    <div class="input-row">
+      <div class="amount-input-wrap">
+        <span class="amount-prefix">¥</span>
+        <input class="input-field" id="amountInput" type="tel" placeholder="金額" inputmode="numeric" readonly onfocus="this.blur()">
+      </div>
+      <select class="input-field" id="categorySelect" style="flex:1.2"></select>
+    </div>
+    <div class="input-row">
+      <input class="input-field" id="memoInput" type="text" placeholder="メモ（任意）" maxlength="30">
+      <button class="add-btn" onclick="addTransaction()">追加</button>
+    </div>
+    <div class="numpad" id="numpad"></div>
+  </div>
+  <div class="section-title">今月の履歴</div>
+  <div class="tx-list" id="txList"></div>
+</div>
+
+<!-- CHART TAB -->
+<div class="panel" id="tab-chart">
+  <div class="chart-card">
+    <div class="section-title">収支グラフ</div>
+    <div class="chart-subtitle">過去6ヶ月の推移</div>
+    <div class="chart-container"><canvas id="barChart"></canvas></div>
+  </div>
+  <div class="chart-card">
+    <div class="section-title">支出カテゴリー</div>
+    <div class="chart-subtitle">今月の内訳</div>
+    <div class="chart-container" style="height:180px"><canvas id="doughnutChart"></canvas></div>
+    <div class="category-list" id="categoryBreakdown"></div>
+  </div>
+</div>
+
+<!-- SPLIT TAB -->
+<div class="panel" id="tab-split">
+  <!-- 割り勘計算 -->
+  <div class="split-card">
+    <div class="section-title">割り勘計算</div>
+    <div class="input-row">
+      <div class="amount-input-wrap" style="flex:2">
+        <span class="amount-prefix">¥</span>
+        <input class="input-field" id="splitTotal" type="number" placeholder="合計金額" style="padding-left:26px">
+      </div>
+      <input class="input-field" id="splitCount" type="number" placeholder="人数" min="2" style="flex:1">
+    </div>
+    <div class="input-row">
+      <input class="input-field" id="splitExtra" type="number" placeholder="自分の追加負担（任意）¥">
+    </div>
+    <button class="add-btn" style="width:100%;padding:12px;font-size:14px" onclick="calcSplit()">計算する</button>
+    <div class="split-result" id="splitResult" style="display:none">
+      <div class="split-result-label">あなたの支払い</div>
+      <div class="split-result-amount" id="splitResultAmt">¥0</div>
+      <div class="split-result-label" id="splitResultDesc"></div>
+    </div>
+    <button class="add-btn" style="width:100%;padding:10px;font-size:13px;margin-top:8px;background:var(--surface2);color:var(--gold);border:1px solid var(--gold-dim)" onclick="addSplitAsTx()" id="addSplitBtn" style="display:none">この金額を支出として記録する</button>
+  </div>
+
+  <!-- 立替管理 -->
+  <div class="section-title">立替・返済管理</div>
+  <button class="add-tab-btn" onclick="openTabModal()">＋ 立替を記録する</button>
+  <div id="tabsList"></div>
+</div>
+
+<!-- GOALS TAB -->
+<div class="panel" id="tab-goals">
+  <div id="goalsList"></div>
+  <button class="add-goal-btn" onclick="openGoalModal()">＋ 目標を追加する</button>
+</div>
+
+<!-- GOAL MODAL -->
+<div class="modal-overlay" id="goalModal">
+  <div class="modal">
+    <div class="modal-title">🎯 貯蓄目標を設定</div>
+    <div class="modal-label">目標名</div>
+    <input class="input-field" id="goalName" placeholder="例：旅行、緊急予備費" style="width:100%">
+    <div class="modal-label">目標金額（¥）</div>
+    <input class="input-field" id="goalTarget" type="number" placeholder="例：100000" style="width:100%">
+    <div class="modal-label">現在の貯蓄額（¥）</div>
+    <input class="input-field" id="goalCurrent" type="number" placeholder="例：30000" style="width:100%">
+    <input type="hidden" id="goalEditIndex" value="">
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeGoalModal()">キャンセル</button>
+      <button class="modal-save" onclick="saveGoal()">保存する</button>
+    </div>
+  </div>
+</div>
+
+<!-- TAB MODAL -->
+<div class="modal-overlay" id="tabModal">
+  <div class="modal">
+    <div class="modal-title">💸 立替を記録</div>
+    <div class="modal-label">相手の名前</div>
+    <input class="input-field" id="tabPerson" placeholder="例：田中さん" style="width:100%">
+    <div class="modal-label">金額（¥）</div>
+    <input class="input-field" id="tabAmount" type="number" placeholder="例：3000" style="width:100%">
+    <div class="modal-label">内容</div>
+    <input class="input-field" id="tabDesc" placeholder="例：ランチ代を立替" style="width:100%">
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeTabModal()">キャンセル</button>
+      <button class="modal-save" onclick="saveTab()">記録する</button>
+    </div>
+  </div>
+</div>
+
+<!-- AI RECEIPT MODAL -->
+<div class="modal-overlay" id="aiModal">
+  <div class="modal">
+    <div class="modal-title">📷 レシート読み取り</div>
+    <div id="aiContent">
+      <!-- APIキー入力 -->
+      <div id="apiKeySection">
+        <div style="font-size:13px;color:var(--text-dim);margin-bottom:12px;line-height:1.7">
+          AIでレシートを自動読み取りするには<br>Anthropic APIキーが必要です。<br>
+          <a href="https://console.anthropic.com" target="_blank" style="color:var(--gold)">console.anthropic.com</a> で無料取得できます。
+        </div>
+        <div class="modal-label">APIキー</div>
+        <div class="api-key-row">
+          <input class="input-field api-key-input" id="apiKeyInput" type="password" placeholder="sk-ant-...">
+          <button class="api-key-save" onclick="saveApiKey()">保存</button>
+        </div>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:8px">※ キーはこのデバイスのみに保存されます</div>
+      </div>
+      <!-- 読み取り中 -->
+      <div id="aiLoadingSection" style="display:none">
+        <div class="ai-status">
+          <div class="spinner"></div>
+          <div class="ai-msg">レシートを読み取り中...</div>
+        </div>
+      </div>
+      <!-- 結果 -->
+      <div id="aiResultSection" style="display:none">
+        <div style="font-size:13px;color:var(--text-dim);margin-bottom:8px">以下の内容で記録しますか？</div>
+        <div class="ai-preview">
+          <div class="ai-preview-row"><span class="ai-preview-label">金額</span><span class="ai-preview-val" id="aiAmt">-</span></div>
+          <div class="ai-preview-row"><span class="ai-preview-label">カテゴリー</span><span class="ai-preview-val" id="aiCat">-</span></div>
+          <div class="ai-preview-row"><span class="ai-preview-label">店名/内容</span><span class="ai-preview-val" id="aiMemo">-</span></div>
+        </div>
+        <div class="modal-actions">
+          <button class="modal-cancel" onclick="closeAiModal()">キャンセル</button>
+          <button class="modal-save" onclick="confirmAiReceipt()">この内容で記録</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="bottom-nav">
+  <button class="nav-item active" onclick="switchTab('home')">
+    <span class="nav-icon">🏠</span><span class="nav-label">ホーム</span>
+  </button>
+  <button class="nav-item" onclick="switchTab('chart')">
+    <span class="nav-icon">📊</span><span class="nav-label">グラフ</span>
+  </button>
+  <button class="nav-item" onclick="switchTab('split')">
+    <span class="nav-icon">👥</span><span class="nav-label">割り勘</span>
+  </button>
+  <button class="nav-item" onclick="switchTab('goals')">
+    <span class="nav-icon">🎯</span><span class="nav-label">目標</span>
+  </button>
+</div>
+
+<script>
+const CATEGORIES = {
+  expense: [
+    {name:'食費', icon:'🍜', color:'#e8c97e'},
+    {name:'交通', icon:'🚃', color:'#6fcf97'},
+    {name:'日用品', icon:'🛒', color:'#56CCF2'},
+    {name:'娯楽', icon:'🎮', color:'#BB6BD9'},
+    {name:'外食', icon:'🍻', color:'#F2994A'},
+    {name:'医療', icon:'💊', color:'#eb5757'},
+    {name:'通信', icon:'📱', color:'#2F80ED'},
+    {name:'その他', icon:'💰', color:'#828282'},
+  ],
+  income: [
+    {name:'給与', icon:'💼', color:'#6fcf97'},
+    {name:'副業', icon:'💻', color:'#6fcf97'},
+    {name:'その他収入', icon:'💸', color:'#6fcf97'},
+  ]
+};
+
+let currentType = 'expense';
+let currentMonth = new Date().getMonth();
+let currentYear = new Date().getFullYear();
+let barChartInstance = null;
+let doughnutChartInstance = null;
+let pendingReceiptData = null;
+let pendingAiResult = null;
+let lastSplitAmount = 0;
+
+function getKey(y, m) { return `tx_${y}_${m < 10 ? '0'+m : m}`; }
+function load(key) { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch(e) { return []; } }
+function save(key, data) { localStorage.setItem(key, JSON.stringify(data)); }
+function loadGoals() { try { return JSON.parse(localStorage.getItem('goals') || '[]'); } catch(e) { return []; } }
+function saveGoals(g) { localStorage.setItem('goals', JSON.stringify(g)); }
+function loadTabs() { try { return JSON.parse(localStorage.getItem('tabs') || '[]'); } catch(e) { return []; } }
+function saveTabs(t) { localStorage.setItem('tabs', JSON.stringify(t)); }
+function getApiKey() { return localStorage.getItem('anthropic_api_key') || ''; }
+
+function init() {
+  buildNumpad();
+  updateMonthLabel();
+  populateCategorySelect();
+  renderAll();
+  const key = getApiKey();
+  if (key) {
+    document.getElementById('apiKeyInput').value = key;
+    document.getElementById('apiKeySection').querySelector('.api-key-save').textContent = '更新';
+  }
+}
+
+function buildNumpad() {
+  const keys = ['7','8','9','C','4','5','6','DEL','1','2','3','','0','00','.','+OK'];
+  const pad = document.getElementById('numpad');
+  pad.innerHTML = '';
+  keys.forEach(k => {
+    const btn = document.createElement('button');
+    btn.className = 'numpad-btn' + (k === 'DEL' ? ' del' : '') + (k === '+OK' ? ' ok' : '');
+    btn.textContent = k === 'DEL' ? '⌫' : k === 'C' ? 'C' : k;
+    btn.onclick = () => numpadInput(k);
+    pad.appendChild(btn);
+  });
+}
+
+function numpadInput(k) {
+  const inp = document.getElementById('amountInput');
+  let v = inp.value;
+  if (k === 'C') inp.value = '';
+  else if (k === 'DEL') inp.value = v.slice(0, -1);
+  else if (k === '+OK') addTransaction();
+  else if (k === '') {}
+  else { if (v.length >= 9) return; inp.value = v + k; }
+}
+
+function updateMonthLabel() {
+  document.getElementById('monthLabel').textContent = `${currentYear}/${String(currentMonth+1).padStart(2,'0')}`;
+}
+function changeMonth(d) {
+  currentMonth += d;
+  if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+  if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+  updateMonthLabel(); renderAll();
+}
+function setType(t) {
+  currentType = t;
+  document.getElementById('typeExpBtn').className = 'type-btn' + (t === 'expense' ? ' active-expense' : '');
+  document.getElementById('typeIncBtn').className = 'type-btn' + (t === 'income' ? ' active-income' : '');
+  populateCategorySelect();
+}
+function populateCategorySelect() {
+  const sel = document.getElementById('categorySelect');
+  sel.innerHTML = '';
+  CATEGORIES[currentType].forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.name; opt.textContent = c.icon + ' ' + c.name;
+    sel.appendChild(opt);
+  });
+}
+
+function addTransaction(amt, cat, memo) {
+  const amount = amt || parseFloat(document.getElementById('amountInput').value);
+  if (!amount || amount <= 0) return;
+  const category = cat || document.getElementById('categorySelect').value;
+  const m = memo !== undefined ? memo : document.getElementById('memoInput').value.trim();
+  const key = getKey(currentYear, currentMonth);
+  const txs = load(key);
+  txs.unshift({ id: Date.now(), type: currentType, amount, category, memo: m, date: new Date().toISOString() });
+  save(key, txs);
+  document.getElementById('amountInput').value = '';
+  document.getElementById('memoInput').value = '';
+  renderAll();
+}
+
+function deleteTransaction(id) {
+  const key = getKey(currentYear, currentMonth);
+  save(key, load(key).filter(t => t.id !== id));
+  renderAll();
+}
+
+function fmtMoney(n) { return '¥' + Math.floor(n).toLocaleString('ja-JP'); }
+function getCatInfo(name, type) { return CATEGORIES[type || 'expense'].find(c => c.name === name) || {icon:'💰', color:'#828282'}; }
+
+function renderTransactions() {
+  const txs = load(getKey(currentYear, currentMonth));
+  const list = document.getElementById('txList');
+  if (txs.length === 0) {
+    list.innerHTML = '<div class="empty-state"><span class="emoji">📝</span>まだ記録がありません<br>上のフォームから入力してみましょう</div>';
+    return;
+  }
+  list.innerHTML = txs.map(tx => {
+    const ci = getCatInfo(tx.category, tx.type);
+    const d = new Date(tx.date);
+    const dStr = `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+    const color = tx.type === 'income' ? 'var(--green)' : 'var(--red)';
+    const sign = tx.type === 'income' ? '+' : '-';
+    return `<div class="tx-item">
+      <div class="tx-icon" style="background:${ci.color}20">${ci.icon}</div>
+      <div class="tx-info">
+        <div class="tx-name">${tx.category}${tx.memo ? ' · ' + tx.memo : ''}</div>
+        <div class="tx-meta">${dStr}</div>
+      </div>
+      <div class="tx-amount" style="color:${color}">${sign}${fmtMoney(tx.amount)}</div>
+      <button class="tx-delete" onclick="deleteTransaction(${tx.id})">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function calcTotals(txs) {
+  const income = txs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+  const expense = txs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+  return { income, expense, balance: income - expense };
+}
+
+function renderBalance() {
+  const { income, expense, balance } = calcTotals(load(getKey(currentYear, currentMonth)));
+  document.getElementById('totalBalance').innerHTML = `<span>¥</span>${Math.abs(balance).toLocaleString('ja-JP')}${balance < 0 ? '<span style="font-size:14px;color:var(--red);margin-left:8px">赤字</span>' : ''}`;
+  document.getElementById('totalBalance').style.color = balance < 0 ? 'var(--red)' : 'var(--gold)';
+  document.getElementById('totalIncome').textContent = fmtMoney(income);
+  document.getElementById('totalExpense').textContent = fmtMoney(expense);
+}
+
+// ===== CHARTS =====
+function renderCharts() {
+  const labels = [], incomes = [], expenses = [];
+  for (let i = 5; i >= 0; i--) {
+    let m = currentMonth - i, y = currentYear;
+    while (m < 0) { m += 12; y--; }
+    const tot = calcTotals(load(getKey(y, m)));
+    labels.push(`${m+1}月`); incomes.push(tot.income); expenses.push(tot.expense);
+  }
+  const barCtx = document.getElementById('barChart').getContext('2d');
+  if (barChartInstance) barChartInstance.destroy();
+  barChartInstance = new Chart(barCtx, {
+    type: 'bar',
+    data: { labels, datasets: [
+      { label: '収入', data: incomes, backgroundColor: 'rgba(111,207,151,0.7)', borderRadius: 6 },
+      { label: '支出', data: expenses, backgroundColor: 'rgba(235,87,87,0.7)', borderRadius: 6 }
+    ]},
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#a7a9be', font: { size: 11 } } } },
+      scales: {
+        x: { ticks: { color: '#a7a9be', font: { size: 11 } }, grid: { color: '#2e2d3e' } },
+        y: { ticks: { color: '#a7a9be', font: { size: 10 }, callback: v => '¥'+v.toLocaleString('ja-JP') }, grid: { color: '#2e2d3e' } }
+      }
+    }
+  });
+
+  const txs = load(getKey(currentYear, currentMonth));
+  const catMap = {};
+  txs.filter(t => t.type === 'expense').forEach(t => { catMap[t.category] = (catMap[t.category] || 0) + t.amount; });
+  const catNames = Object.keys(catMap);
+  const catVals = catNames.map(n => catMap[n]);
+  const catColors = catNames.map(n => getCatInfo(n, 'expense').color);
+  const total = catVals.reduce((a, b) => a + b, 0);
+  const dCtx = document.getElementById('doughnutChart').getContext('2d');
+  if (doughnutChartInstance) doughnutChartInstance.destroy();
+  doughnutChartInstance = new Chart(dCtx, {
+    type: 'doughnut',
+    data: { labels: catNames, datasets: [{ data: catVals, backgroundColor: catColors, borderWidth: 0, hoverOffset: 4 }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { display: false } } }
+  });
+  const breakdown = document.getElementById('categoryBreakdown');
+  if (!catNames.length) { breakdown.innerHTML = '<div style="color:var(--text-dim);font-size:12px;text-align:center;padding:12px">今月の支出データがありません</div>'; return; }
+  breakdown.innerHTML = catNames.map((n, i) => {
+    const pct = total > 0 ? Math.round(catVals[i] / total * 100) : 0;
+    return `<div class="cat-row"><div class="cat-dot" style="background:${catColors[i]}"></div><div class="cat-name">${n}</div><div class="cat-bar-wrap"><div class="cat-bar" style="width:${pct}%;background:${catColors[i]}"></div></div><div class="cat-val">${fmtMoney(catVals[i])}</div></div>`;
+  }).join('');
+}
+
+// ===== SPLIT =====
+function calcSplit() {
+  const total = parseFloat(document.getElementById('splitTotal').value);
+  const count = parseInt(document.getElementById('splitCount').value);
+  const extra = parseFloat(document.getElementById('splitExtra').value) || 0;
+  if (!total || !count || count < 1) return;
+  const perPerson = Math.ceil(total / count);
+  const myAmt = perPerson + extra;
+  lastSplitAmount = myAmt;
+  document.getElementById('splitResultAmt').textContent = fmtMoney(myAmt);
+  document.getElementById('splitResultDesc').textContent = `${fmtMoney(total)} ÷ ${count}人 = ${fmtMoney(perPerson)}${extra ? ` + 追加 ${fmtMoney(extra)}` : ''}`;
+  document.getElementById('splitResult').style.display = 'block';
+  document.getElementById('addSplitBtn').style.display = 'block';
+}
+function addSplitAsTx() {
+  if (!lastSplitAmount) return;
+  setType('expense');
+  switchTab('home');
+  document.getElementById('amountInput').value = lastSplitAmount;
+  document.getElementById('memoInput').value = '割り勘';
+  const sel = document.getElementById('categorySelect');
+  for (let i = 0; i < sel.options.length; i++) {
+    if (sel.options[i].value === '外食') { sel.selectedIndex = i; break; }
+  }
+}
+
+// ===== TABS (立替) =====
+function renderTabs() {
+  const tabs = loadTabs();
+  const list = document.getElementById('tabsList');
+  if (!tabs.length) { list.innerHTML = ''; return; }
+  list.innerHTML = tabs.map((t, i) => {
+    const settled = t.settled;
+    return `<div class="tab-card">
+      <div class="tab-card-header">
+        <div class="tab-person">${t.person}</div>
+        <div class="tab-badge ${settled ? 'settled' : 'owed'}">${settled ? '返済済み' : '未返済'}</div>
+      </div>
+      <div class="tab-amount ${settled ? 'settled' : 'owed'}">${fmtMoney(t.amount)}</div>
+      <div class="tab-desc">${t.desc}</div>
+      <div class="tab-actions">
+        ${!settled ? `<button class="tab-settle-btn" onclick="settleTab(${i})">✓ 返してもらった</button>` : ''}
+        <button class="tab-del-btn" onclick="deleteTab(${i})">削除</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function openTabModal() { document.getElementById('tabModal').classList.add('open'); }
+function closeTabModal() { document.getElementById('tabModal').classList.remove('open'); }
+function saveTab() {
+  const person = document.getElementById('tabPerson').value.trim();
+  const amount = parseFloat(document.getElementById('tabAmount').value);
+  const desc = document.getElementById('tabDesc').value.trim();
+  if (!person || !amount) return;
+  const tabs = loadTabs();
+  tabs.unshift({ person, amount, desc: desc || '立替', settled: false, date: new Date().toISOString() });
+  saveTabs(tabs); closeTabModal(); renderTabs();
+  document.getElementById('tabPerson').value = '';
+  document.getElementById('tabAmount').value = '';
+  document.getElementById('tabDesc').value = '';
+}
+function settleTab(i) {
+  const tabs = loadTabs();
+  tabs[i].settled = true;
+  saveTabs(tabs); renderTabs();
+}
+function deleteTab(i) {
+  const tabs = loadTabs();
+  tabs.splice(i, 1);
+  saveTabs(tabs); renderTabs();
+}
+
+// ===== GOALS =====
+function renderGoals() {
+  const goals = loadGoals();
+  const list = document.getElementById('goalsList');
+  if (!goals.length) { list.innerHTML = ''; return; }
+  list.innerHTML = goals.map((g, i) => {
+    const pct = Math.min(100, g.target > 0 ? Math.round(g.current / g.target * 100) : 0);
+    const remain = Math.max(0, g.target - g.current);
+    return `<div class="goal-card">
+      <div class="goal-header">
+        <div class="goal-name">🎯 ${g.name}</div>
+        <div style="display:flex;gap:6px">
+          <button class="goal-edit-btn" onclick="openGoalModal(${i})">編集</button>
+          <button class="goal-edit-btn" style="color:var(--red)" onclick="deleteGoal(${i})">削除</button>
+        </div>
+      </div>
+      <div class="goal-amounts">目標 <strong>${fmtMoney(g.target)}</strong> ／ 残り <strong style="color:var(--text-dim)">${fmtMoney(remain)}</strong></div>
+      <div class="goal-bar-wrap"><div class="goal-bar" style="width:${pct}%"></div></div>
+      <div class="goal-pct"><strong>${pct}%</strong> 達成</div>
+    </div>`;
+  }).join('');
+}
+function openGoalModal(idx) {
+  document.getElementById('goalName').value = '';
+  document.getElementById('goalTarget').value = '';
+  document.getElementById('goalCurrent').value = '';
+  document.getElementById('goalEditIndex').value = '';
+  if (idx !== undefined) {
+    const g = loadGoals()[idx];
+    document.getElementById('goalName').value = g.name;
+    document.getElementById('goalTarget').value = g.target;
+    document.getElementById('goalCurrent').value = g.current;
+    document.getElementById('goalEditIndex').value = idx;
+  }
+  document.getElementById('goalModal').classList.add('open');
+}
+function closeGoalModal() { document.getElementById('goalModal').classList.remove('open'); }
+function saveGoal() {
+  const name = document.getElementById('goalName').value.trim();
+  const target = parseFloat(document.getElementById('goalTarget').value);
+  const current = parseFloat(document.getElementById('goalCurrent').value) || 0;
+  if (!name || !target) return;
+  const goals = loadGoals();
+  const editIdx = document.getElementById('goalEditIndex').value;
+  const entry = { name, target, current };
+  if (editIdx !== '') goals[parseInt(editIdx)] = entry; else goals.push(entry);
+  saveGoals(goals); closeGoalModal(); renderGoals();
+}
+function deleteGoal(i) {
+  const goals = loadGoals(); goals.splice(i, 1); saveGoals(goals); renderGoals();
+}
+
+// ===== AI RECEIPT =====
+function saveApiKey() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  if (!key) return;
+  localStorage.setItem('anthropic_api_key', key);
+  alert('APIキーを保存しました！');
+}
+
+async function handleReceiptUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = '';
+
+  const apiKey = getApiKey();
+  document.getElementById('aiModal').classList.add('open');
+
+  if (!apiKey) {
+    document.getElementById('apiKeySection').style.display = 'block';
+    document.getElementById('aiLoadingSection').style.display = 'none';
+    document.getElementById('aiResultSection').style.display = 'none';
+    pendingReceiptData = file;
+    return;
+  }
+
+  await processReceiptWithAI(file, apiKey);
+}
+
+async function processReceiptWithAI(file, apiKey) {
+  document.getElementById('apiKeySection').style.display = 'none';
+  document.getElementById('aiLoadingSection').style.display = 'block';
+  document.getElementById('aiResultSection').style.display = 'none';
+
+  try {
+    const base64 = await fileToBase64(file);
+    const mediaType = file.type || 'image/jpeg';
+
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 300,
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: mediaType, data: base64 } },
+            { type: 'text', text: `このレシートを読み取って、以下のJSONのみを返してください（他のテキストは一切不要）:
+{"amount": 数値, "category": "食費|外食|交通|日用品|娯楽|医療|通信|その他", "memo": "店名や内容を簡潔に"}
+カテゴリーは必ず上記の選択肢から選んでください。金額が読み取れない場合はamountを0にしてください。` }
+          ]
+        }]
+      })
+    });
+
+    const data = await response.json();
+    if (data.error) throw new Error(data.error.message);
+
+    const text = data.content.find(b => b.type === 'text')?.text || '';
+    const clean = text.replace(/```json|```/g, '').trim();
+    const result = JSON.parse(clean);
+
+    pendingAiResult = result;
+    document.getElementById('aiAmt').textContent = fmtMoney(result.amount);
+    document.getElementById('aiCat').textContent = result.category;
+    document.getElementById('aiMemo').textContent = result.memo;
+    document.getElementById('aiLoadingSection').style.display = 'none';
+    document.getElementById('aiResultSection').style.display = 'block';
+
+  } catch (e) {
+    document.getElementById('aiLoadingSection').style.display = 'none';
+    document.getElementById('apiKeySection').style.display = 'block';
+    document.getElementById('apiKeySection').innerHTML += `<div style="color:var(--red);font-size:12px;margin-top:8px">エラー: ${e.message}</div>`;
+  }
+}
+
+async function fileToBase64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result.split(',')[1]);
+    r.onerror = () => rej(new Error('Read failed'));
+    r.readAsDataURL(file);
+  });
+}
+
+function confirmAiReceipt() {
+  if (!pendingAiResult) return;
+  const { amount, category, memo } = pendingAiResult;
+  currentType = 'expense';
+  document.getElementById('typeExpBtn').className = 'type-btn active-expense';
+  document.getElementById('typeIncBtn').className = 'type-btn';
+  populateCategorySelect();
+  document.getElementById('amountInput').value = amount;
+  const sel = document.getElementById('categorySelect');
+  for (let i = 0; i < sel.options.length; i++) {
+    if (sel.options[i].value === category) { sel.selectedIndex = i; break; }
+  }
+  document.getElementById('memoInput').value = memo;
+  closeAiModal();
+}
+
+function closeAiModal() {
+  document.getElementById('aiModal').classList.remove('open');
+  pendingReceiptData = null;
+  pendingAiResult = null;
+  // reset sections
+  document.getElementById('apiKeySection').style.display = 'block';
+  document.getElementById('aiLoadingSection').style.display = 'none';
+  document.getElementById('aiResultSection').style.display = 'none';
+  // re-render api section without error
+  const section = document.getElementById('apiKeySection');
+  const errEl = section.querySelector('[style*="color:var(--red)"]');
+  if (errEl) errEl.remove();
+}
+
+// After saving API key, process pending receipt
+const origSaveApiKey = saveApiKey;
+saveApiKey = function() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  if (!key) return;
+  localStorage.setItem('anthropic_api_key', key);
+  if (pendingReceiptData) {
+    processReceiptWithAI(pendingReceiptData, key);
+  } else {
+    alert('APIキーを保存しました！');
+  }
+};
+
+// ===== TABS =====
+let activeTab = 'home';
+function switchTab(t) {
+  activeTab = t;
+  document.querySelectorAll('.tab').forEach((el, i) => el.classList.toggle('active', ['home','chart','split','goals'][i] === t));
+  document.querySelectorAll('.bottom-nav .nav-item').forEach((el, i) => el.classList.toggle('active', ['home','chart','split','goals'][i] === t));
+  document.querySelectorAll('.panel').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + t).classList.add('active');
+  if (t === 'chart') setTimeout(renderCharts, 50);
+}
+
+function renderAll() {
+  renderBalance(); renderTransactions();
+  if (activeTab === 'chart') renderCharts();
+  renderGoals(); renderTabs();
+}
+
+// Close modals on overlay click
+['goalModal','tabModal','aiModal'].forEach(id => {
+  document.getElementById(id).addEventListener('click', function(e) { if (e.target === this) closeModal(id); });
+});
+function closeModal(id) {
+  if (id === 'goalModal') closeGoalModal();
+  else if (id === 'tabModal') closeTabModal();
+  else if (id === 'aiModal') closeAiModal();
+}
+
+init();
+</script>
+</body>
+</html>
